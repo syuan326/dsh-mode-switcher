@@ -1,0 +1,10 @@
+# DeepSeek Harness bundle patch for dsh-mode-switcher
+# 单实例 UI 层工作 / 个人模式切换与会话过滤插件
+- insert:
+    - id: mode-switcher
+      name: 工作 / 个人模式切换
+      config:
+        defaultMode: work
+        hideInNativeSidebar: true
+        showQuickPill: true
+        defaultUnmatchedMode: shared
