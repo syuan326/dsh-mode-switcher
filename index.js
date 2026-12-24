@@ -13,19 +13,19 @@ export const inject = ['tools']
 
 export const Config = Schema.object({
   dshHome: Schema.string().description('可选，显式指定 DSH_HOME 目录（留空自动读取环境变量 DSH_HOME 或 ~/.dsh）'),
-  storagePath: Schema.string().description('可选，模式配置持久化 JSON 文件路径'),
+  storagePath: Schema.string().description('可选，会话视图配置持久化 JSON 文件路径'),
   defaultMode: Schema.union(['work', 'personal', 'all'])
     .default('work')
-    .description('默认启动模式：work（工作）、personal（个人）或 all（全部）'),
+    .description('默认启动视图：work（办公视图）、personal（生活视图）或 all（全部视图）'),
   hideInNativeSidebar: Schema.boolean()
     .default(true)
-    .description('是否在 DSH 原生左侧边栏中自动隐藏非当前模式的会话'),
+    .description('是否在 DSH 原生左侧边栏中自动隐藏非当前视图的会话'),
   showQuickPill: Schema.boolean()
     .default(true)
-    .description('是否在页面右下角显示模式快捷切换悬浮胶囊'),
+    .description('是否在页面右下角显示视图快捷切换悬浮胶囊'),
   defaultUnmatchedMode: Schema.union(['shared', 'work', 'personal'])
     .default('shared')
-    .description('未命中任何规则的会话默认归属：shared（双模式可见）、work 或 personal'),
+    .description('未命中任何规则的会话默认归属：shared（双视图可见）、work（办公视图）或 personal（生活视图）'),
 })
 
 function sendJson(res, statusCode, data) {
@@ -66,14 +66,14 @@ async function readJsonBody(req, maxBytes = 256 * 1024) {
 }
 
 const MODE_LABELS = {
-  work: '工作模式',
-  personal: '个人模式',
-  all: '全部模式',
-  shared: '公共（双模式可见）',
+  work: '办公视图',
+  personal: '生活视图',
+  all: '全部视图',
+  shared: '公共（双视图可见）',
 }
 
 export function apply(ctx, config = {}) {
-  // 新会话继承创建瞬间的模式：工作→工作、个人→个人、全部/公共→公共（双模式可见）。
+  // 新会话继承创建瞬间的视图：办公→办公、生活→生活、全部/公共→公共（双视图可见）。
   // 不再根据工作区、预设或标题进行自动分类；已有会话保持手动归属，未指定的旧会话按默认公共处理。
   ctx.on('session/created', (session) => {
     const origin = session?.header?.origin
@@ -89,15 +89,16 @@ export function apply(ctx, config = {}) {
     })().catch(() => {})
   })
 
-  // 1. 查看当前模式与会话统计
+  // 1. 查看当前侧边栏会话视图与统计
   ctx.tools.register(
     defineTool({
-      name: 'mode_get_status',
-      description: '查看当前 DSH 工作/个人模式状态、原生侧边栏隐藏开关、各模式会话统计与自动分类规则。',
+      name: 'sidebar_view_status',
+      description:
+        '查看当前 DSH 左侧边栏会话视图（办公视图/生活视图/全部视图）、原生侧边栏隐藏开关与各视图会话统计。注意：本工具仅管理左侧边栏会话列表的过滤显示，与「个人与工作空间」（笔记、日程、邮件、办公台等）的 work/personal 数据分区无关，切勿用本工具判断应调用哪个空间工具。',
       parameters: {
         includeSessions: {
           type: 'boolean',
-          description: '是否附带当前模式下可见会话列表，默认 false。',
+          description: '是否附带当前视图下可见会话列表，默认 false。',
         },
       },
       output: {
@@ -108,16 +109,16 @@ export function apply(ctx, config = {}) {
         const state = await loadModeState(config)
         const snapshot = await scanWorkspaceAndSessions(config, state)
         const lines = [
-          `### DSH 模式状态：${MODE_LABELS[state.activeMode] || state.activeMode}`,
+          `### DSH 侧边栏会话视图：${MODE_LABELS[state.activeMode] || state.activeMode}`,
           '',
           `- **原生侧边栏联动隐藏**：${state.hideInNativeSidebar ? '已开启' : '已关闭'}`,
           `- **未匹配会话默认归属**：${MODE_LABELS[state.defaultUnmatchedMode] || state.defaultUnmatchedMode}`,
-          `- **会话分布**：共 ${snapshot.stats.total} 条（工作 ${snapshot.stats.work} / 个人 ${snapshot.stats.personal} / 公共 ${snapshot.stats.shared}）`,
-          `- **当前模式可见 / 已隐藏**：${snapshot.stats.visible} 条可见，${snapshot.stats.hidden} 条隐藏`,
+          `- **会话分布**：共 ${snapshot.stats.total} 条（办公 ${snapshot.stats.work} / 生活 ${snapshot.stats.personal} / 公共 ${snapshot.stats.shared}）`,
+          `- **当前视图可见 / 已隐藏**：${snapshot.stats.visible} 条可见，${snapshot.stats.hidden} 条隐藏`,
         ]
         if (args.includeSessions) {
           const visible = snapshot.sessions.filter((s) => s.visibleInCurrentMode).slice(0, 30)
-          lines.push('', '#### 当前模式可见会话（最多显示 30 条）', '')
+          lines.push('', '#### 当前视图可见会话（最多显示 30 条）', '')
           if (visible.length === 0) {
             lines.push('暂无会话。')
           } else {
@@ -134,15 +135,16 @@ export function apply(ctx, config = {}) {
     }),
   )
 
-  // 2. 切换工作 / 个人 / 全部模式
+  // 2. 切换办公 / 生活 / 全部视图
   ctx.tools.register(
     defineTool({
-      name: 'mode_switch',
-      description: '切换 DSH 当前的工作/个人/全部模式，或调整原生侧边栏联动隐藏开关。',
+      name: 'sidebar_view_switch',
+      description:
+        '切换 DSH 左侧边栏的会话视图（办公视图/生活视图/全部视图），或调整原生侧边栏联动隐藏开关。仅影响会话列表显示，不影响个人/工作空间的数据分区。',
       parameters: {
-        mode: {
+        view: {
           type: 'string',
-          description: '目标模式："work"（工作）、"personal"（个人）或 "all"（全部）。',
+          description: '目标视图："work"（办公视图）、"personal"（生活视图）或 "all"（全部视图）。',
         },
         hideInNativeSidebar: {
           type: 'boolean',
@@ -156,26 +158,28 @@ export function apply(ctx, config = {}) {
       async execute(args) {
         const state = await loadModeState(config)
         const next = { ...state }
-        if (args.mode != null) {
-          if (!VALID_MODES.includes(args.mode)) {
-            throw new Error(`无效模式 "${args.mode}"，可选值：work、personal、all`)
+        const targetView = args.view ?? args.mode
+        if (targetView != null) {
+          if (!VALID_MODES.includes(targetView)) {
+            throw new Error(`无效视图 "${targetView}"，可选值：work（办公视图）、personal（生活视图）、all（全部视图）`)
           }
-          next.activeMode = args.mode
+          next.activeMode = targetView
         }
         if (typeof args.hideInNativeSidebar === 'boolean') {
           next.hideInNativeSidebar = args.hideInNativeSidebar
         }
         const saved = await saveModeState(config, next)
-        return `已切换至 **${MODE_LABELS[saved.activeMode]}**（原生侧边栏隐藏联动：${saved.hideInNativeSidebar ? '开启' : '关闭'}）。Web 页面将在几秒内自动同步，或点击左侧「模式视图」立即生效。`
+        return `已切换至 **${MODE_LABELS[saved.activeMode]}**（原生侧边栏隐藏联动：${saved.hideInNativeSidebar ? '开启' : '关闭'}）。Web 页面将在几秒内自动同步，或点击左侧「会话视图」立即生效。`
       },
     }),
   )
 
-  // 3. 手动指定会话或工作区的模式归属
+  // 3. 手动指定会话或工作区的视图归属
   ctx.tools.register(
     defineTool({
-      name: 'mode_assign_session',
-      description: '手动将指定会话或工作区归类到工作模式、个人模式、公共（双模式可见）或恢复自动识别。',
+      name: 'sidebar_session_assign',
+      description:
+        '手动将指定会话或工作区归类到办公视图、生活视图、公共（双视图可见）或恢复自动识别。仅影响左侧边栏会话列表过滤显示。',
       parameters: {
         targetType: {
           type: 'string',
@@ -185,9 +189,9 @@ export function apply(ctx, config = {}) {
           type: 'string',
           description: '会话 ID 或工作区 Key/路径。',
         },
-        mode: {
+        view: {
           type: 'string',
-          description: '目标归属："work"、"personal"、"shared"（双模式可见）或 "auto"（清除手动指定，恢复自动规则）。',
+          description: '目标归属："work"（办公视图）、"personal"（生活视图）、"shared"（公共，双视图可见）或 "auto"（清除手动指定，恢复自动规则）。',
         },
       },
       output: {
@@ -200,17 +204,18 @@ export function apply(ctx, config = {}) {
         if (!targetId) {
           throw new Error('必须提供 targetId（会话 ID 或工作区 Key）')
         }
-        if (args.mode !== 'auto' && !VALID_ASSIGNMENTS.includes(args.mode)) {
-          throw new Error(`无效归属 "${args.mode}"，可选值：work、personal、shared、auto`)
+        const targetView = args.view ?? args.mode
+        if (targetView !== 'auto' && !VALID_ASSIGNMENTS.includes(targetView)) {
+          throw new Error(`无效归属 "${targetView}"，可选值：work、personal、shared、auto`)
         }
 
         const state = await loadModeState(config)
         const bucketKey = targetType === 'workspace' ? 'workspaceOverrides' : 'sessionOverrides'
         const nextBucket = { ...(state[bucketKey] || {}) }
-        if (args.mode === 'auto') {
+        if (targetView === 'auto') {
           delete nextBucket[targetId]
         } else {
-          nextBucket[targetId] = args.mode
+          nextBucket[targetId] = targetView
         }
 
         await saveModeState(config, {
@@ -218,9 +223,9 @@ export function apply(ctx, config = {}) {
           [bucketKey]: nextBucket,
         })
 
-        return args.mode === 'auto'
+        return targetView === 'auto'
           ? `已恢复 ${targetType} \`${targetId}\` 为自动规则识别。`
-          : `已将 ${targetType} \`${targetId}\` 归类为 **${MODE_LABELS[args.mode]}**。`
+          : `已将 ${targetType} \`${targetId}\` 归类为 **${MODE_LABELS[targetView]}**。`
       },
     }),
   )

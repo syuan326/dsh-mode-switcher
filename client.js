@@ -14,9 +14,9 @@ window.__ModuleLoader__.load({
     const API_BASE = '/api/dsh-mode-switcher'
 
     const MODE_META = {
-      work: { label: '工作模式', short: '工作', color: '#3b82f6', soft: 'rgba(59, 130, 246, 0.14)' },
-      personal: { label: '个人模式', short: '个人', color: '#8b5cf6', soft: 'rgba(139, 92, 246, 0.14)' },
-      all: { label: '全部模式', short: '全部', color: '#64748b', soft: 'rgba(100, 116, 139, 0.14)' },
+      work: { label: '办公视图', short: '办公', color: '#3b82f6', soft: 'rgba(59, 130, 246, 0.14)' },
+      personal: { label: '生活视图', short: '生活', color: '#8b5cf6', soft: 'rgba(139, 92, 246, 0.14)' },
+      all: { label: '全部视图', short: '全部', color: '#64748b', soft: 'rgba(100, 116, 139, 0.14)' },
       shared: { label: '公共会话', short: '公共', color: '#10b981', soft: 'rgba(16, 185, 129, 0.14)' },
     }
 
@@ -935,7 +935,7 @@ window.__ModuleLoader__.load({
         observer.observe(document.body, { childList: true, subtree: true })
       }
 
-      // 启动拉取 + 每 20 秒轻量同步（确保对话里调用 mode_switch 工具后 UI 也能自动更新）
+      // 启动拉取 + 每 20 秒轻量同步（确保对话里调用 sidebar_view_switch 工具后 UI 也能自动更新）
       refreshSharedSnapshot().catch(() => {})
       pollTimer = setInterval(() => {
         refreshSharedSnapshot().catch(() => {})
@@ -1022,10 +1022,10 @@ window.__ModuleLoader__.load({
     function AssignControl({ currentMode, isManual, onSelect }) {
       return h(
         'div',
-        { className: 'dsh-ms-mini-group', role: 'group', 'aria-label': '归属模式' },
+        { className: 'dsh-ms-mini-group', role: 'group', 'aria-label': '归属视图' },
         [
-          { key: 'work', label: '工作' },
-          { key: 'personal', label: '个人' },
+          { key: 'work', label: '办公' },
+          { key: 'personal', label: '生活' },
           { key: 'shared', label: '公共' },
         ].map((item) =>
           h(
@@ -1278,7 +1278,7 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'dsh-ms-title-row' },
-                h('h1', { className: 'dsh-ms-title' }, '工作 / 个人模式视图'),
+                h('h1', { className: 'dsh-ms-title' }, '侧边栏会话视图'),
                 h(ModeBadge, { mode: activeMode }),
               ),
               h(
@@ -1344,26 +1344,26 @@ window.__ModuleLoader__.load({
               `操作失败：${error}`,
             ),
 
-          // 三张模式切换大卡片
+          // 三张视图切换大卡片
           h(
             'div',
             { className: 'dsh-ms-mode-grid' },
             [
               {
                 key: 'work',
-                title: '工作模式',
+                title: '办公视图',
                 badge: `${stats.work + stats.shared} 可见`,
-                desc: `仅展示工作与公共会话，隐藏 ${stats.personal} 条个人会话`,
+                desc: `仅展示办公与公共会话，隐藏 ${stats.personal} 条生活会话`,
               },
               {
                 key: 'personal',
-                title: '个人模式',
+                title: '生活视图',
                 badge: `${stats.personal + stats.shared} 可见`,
-                desc: `仅展示个人与公共会话，隐藏 ${stats.work} 条工作会话`,
+                desc: `仅展示生活与公共会话，隐藏 ${stats.work} 条办公会话`,
               },
               {
                 key: 'all',
-                title: '全部模式',
+                title: '全部视图',
                 badge: `${stats.total} 全部`,
                 desc: '完整展示所有会话，适合集中整理分类与审计',
               },
@@ -1479,13 +1479,13 @@ window.__ModuleLoader__.load({
                   onChange: (e) => setSearchText(e.target.value),
                 }),
                 [
-                  { id: 'visible', label: '当前模式可见' },
-                  { id: 'work', label: `工作 (${stats.work})` },
-                  { id: 'personal', label: `个人 (${stats.personal})` },
+                  { id: 'visible', label: '当前视图可见' },
+                  { id: 'work', label: `办公 (${stats.work})` },
+                  { id: 'personal', label: `生活 (${stats.personal})` },
                   { id: 'shared', label: `公共 (${stats.shared})` },
                 ]
                   .filter((f) => {
-                    // 在严格工作模式下不直接暴露个人筛选按钮，避免误点；切到「全部模式」即可查看全部
+                    // 在办公视图下不直接暴露生活筛选按钮，避免误点；切到「全部视图」即可查看全部
                     if (activeMode === 'work' && f.id === 'personal') return false
                     if (activeMode === 'personal' && f.id === 'work') return false
                     return true
@@ -1510,7 +1510,7 @@ window.__ModuleLoader__.load({
                     { className: 'dsh-ms-empty' },
                     loading
                       ? '正在扫描 DSH 会话…'
-                      : '当前筛选条件下没有会话。你可以切换到「全部模式」或调整自动分类规则。',
+                      : '当前筛选条件下没有会话。你可以切换到「全部视图」或调整自动分类规则。',
                   )
                 : groupByWs
                   ? groupedSessions.map((grp) =>
@@ -1672,7 +1672,7 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'dsh-ms-notice' },
                 h('strong', null, 'UI 层隔离说明：'),
-                '本插件通过独立模式视图 + 原生侧边栏 DOM 联动隐藏实现单实例模式切换。未命中的会话可按下方默认策略处理；如需物理防止 Agent 或全局搜索读取另一模式的会话文件，仍建议采用双 DSH_HOME 容器隔离。',
+                '本插件通过独立会话视图 + 原生侧边栏 DOM 联动隐藏实现单实例会话筛选，与个人/工作空间数据分区无关。未命中的会话可按下方默认策略处理；如需物理防止 Agent 或全局搜索读取另一分组的会话文件，仍建议采用双 DSH_HOME 容器隔离。',
               ),
               h(
                 'div',
@@ -1719,7 +1719,7 @@ window.__ModuleLoader__.load({
                     'div',
                     { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
                     h(ModeBadge, { mode: 'work' }),
-                    h('strong', { style: { fontSize: '14px' } }, '工作模式自动匹配规则'),
+                    h('strong', { style: { fontSize: '14px' } }, '办公视图自动匹配规则'),
                   ),
                   h(
                     'div',
@@ -1759,7 +1759,7 @@ window.__ModuleLoader__.load({
                     'div',
                     { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
                     h(ModeBadge, { mode: 'personal' }),
-                    h('strong', { style: { fontSize: '14px' } }, '个人模式自动匹配规则'),
+                    h('strong', { style: { fontSize: '14px' } }, '生活视图自动匹配规则'),
                   ),
                   h(
                     'div',
@@ -1828,7 +1828,7 @@ window.__ModuleLoader__.load({
             name: 'sidebar.panellist',
             id: PANEL_ID,
             order: 15,
-            label: '模式视图',
+            label: '会话视图',
           },
           ModeSidebarIcon,
         ),
